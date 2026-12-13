@@ -1,0 +1,42 @@
+name: Scheduled Infrastructure Drift Detection
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+  issues: write
+
+jobs:
+  detect-drift:
+    name: Detect Terraform State Drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.7.5"
+
+      - name: Azure OIDC Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Check Drift
+        id: drift
+        continue-on-error: true
+        run: |
+          terraform init -input=false
+          terraform plan -detailed-exitcode -input=false
+          echo "exitcode=$?" >> $GITHUB_OUTPUT
+
+      - name: Report Drift Status
+        if: steps.drift.outputs.exitcode == '2'
+        run: echo "::warning::Configuration drift detected between live cloud state and Git baseline."

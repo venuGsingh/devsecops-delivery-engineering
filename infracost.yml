@@ -1,0 +1,6 @@
+version: 0.1
+projects:
+  - path: environments/prod
+    name: production-landing-zone
+    terraform_var_files:
+      - terraform.tfvars.example
